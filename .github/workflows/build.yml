@@ -12,6 +12,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Pull offline voice models from yunay-ai-v2
+        run: |
+          git clone --depth 1 https://github.com/trader99930/yunay-ai-v2.git /tmp/v2_assets
+          cp -r /tmp/v2_assets/assets/model-en-us app/src/main/assets/model-en-us
+          cp /tmp/v2_assets/assets/voice_sv.onnx app/src/main/assets/voice_sv.onnx
+          rm -rf /tmp/v2_assets
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
