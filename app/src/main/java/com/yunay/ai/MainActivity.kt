@@ -29,6 +29,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var micMuted = false
+    private lateinit var geminiLive: GeminiLiveClient
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,6 +37,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         prefs = getSharedPreferences("yunay_prefs", Context.MODE_PRIVATE)
         tts = TextToSpeech(this, this)
+        geminiLive = GeminiLiveClient { status -> toast(status) }
         requestAudioPermissionIfNeeded()
 
         webView = WebView(this)
@@ -95,6 +97,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onDestroy() {
+        geminiLive.stop()
         tts?.stop()
         tts?.shutdown()
         super.onDestroy()
@@ -248,9 +251,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun toggleMute(): Boolean {
             micMuted = !micMuted
+            geminiLive.setMuted(micMuted)
             if (micMuted) tts?.stop()
             toast(if (micMuted) "Mic muted" else "Mic unmuted")
             return micMuted
+        }
+
+        @JavascriptInterface
+        fun startLiveVoice() {
+            val key = prefs.getString("gemini_api_key", "") ?: ""
+            if (key.isBlank()) {
+                toast("Pehle Settings me Gemini API Key save karein")
+                openSettingsPage()
+                return
+            }
+            geminiLive.start(key)
+        }
+
+        @JavascriptInterface
+        fun stopLiveVoice() {
+            geminiLive.stop()
+            toast("Live voice stopped")
         }
 
         @JavascriptInterface
