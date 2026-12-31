@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Yunay AI</string>
+    <string name="accessibility_service_desc">Yunay Auto AI Agent ko screen padhne aur aapke bolne par auto actions (click, scroll, back) karne ki permission deta hai.</string>
+</resources>

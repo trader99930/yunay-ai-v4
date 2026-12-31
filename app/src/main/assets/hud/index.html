@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yunay AI v4 — Clean Source HUD</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #0b1938 0%, #030712 65%);
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      gap: 16px;
+    }
+    .header { text-align: center; padding-top: 12px; }
+    .header h1 {
+      font-size: 24px;
+      letter-spacing: 2px;
+      color: #38bdf8;
+      text-shadow: 0 0 18px rgba(56, 189, 248, 0.5);
+    }
+    .orb-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 18px 0;
+    }
+    .orb {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7 55%, #0f172a 100%);
+      box-shadow: 0 0 40px rgba(56, 189, 248, 0.65), inset 0 0 25px rgba(255, 255, 255, 0.25);
+      animation: pulse 3s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .card h2 { font-size: 14px; color: #7dd3fc; margin-bottom: 10px; letter-spacing: 1px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      flex: 1;
+      min-width: 100px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      background: rgba(2, 132, 199, 0.22);
+      color: #f8fafc;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    pre {
+      margin-top: 10px;
+      padding: 10px;
+      background: rgba(2, 6, 23, 0.85);
+      border-radius: 10px;
+      font-size: 12px;
+      color: #94a3b8;
+      white-space: pre-wrap;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>YUNAY AI v4.0</h1>
+    <div id="status" style="font-size:12px;color:#94a3b8;margin-top:6px;">Clean Source • Auto AI Agent Ready</div>
+  </div>
+
+  <div class="orb-wrap"><div class="orb"></div></div>
+
+  <div class="card">
+    <h2>AUTO AI AGENT CONTROL</h2>
+    <div class="row">
+      <button onclick="openSettings()">Enable Agent</button>
+      <button onclick="readScreen()">Read Screen</button>
+    </div>
+    <div class="row" style="margin-top:8px;">
+      <button onclick="doAction('home')">Home</button>
+      <button onclick="doAction('back')">Back</button>
+      <button onclick="doAction('recents')">Recents</button>
+    </div>
+    <pre id="output">Ready. Enable Accessibility Service to activate Auto AI Agent.</pre>
+  </div>
+
+  <script>
+    const out = document.getElementById('output');
+    const statusEl = document.getElementById('status');
+
+    function updateStatus() {
+      if (window.YunayNative && window.YunayNative.isAgentEnabled()) {
+        statusEl.textContent = 'Agent Status: ACTIVE';
+        statusEl.style.color = '#4ade80';
+      } else {
+        statusEl.textContent = 'Agent Status: Accessibility Off';
+        statusEl.style.color = '#fbbf24';
+      }
+    }
+
+    function openSettings() {
+      if (window.YunayNative) window.YunayNative.openAccessibilitySettings();
+      else out.textContent = 'Native bridge not available in browser preview.';
+    }
+
+    function doAction(name) {
+      if (window.YunayNative) out.textContent = window.YunayNative.performAction(name);
+      else out.textContent = 'Preview action: ' + name;
+    }
+
+    function readScreen() {
+      if (window.YunayNative) out.textContent = window.YunayNative.getScreenSummary();
+      else out.textContent = 'Screen read works inside the Android APK.';
+    }
+
+    updateStatus();
+    setInterval(updateStatus, 2000);
+  </script>
+</body>
+</html>
