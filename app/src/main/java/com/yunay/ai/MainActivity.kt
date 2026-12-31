@@ -146,6 +146,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 }
             } catch (_: Exception) {}
             toast("Settings & API Key saved!")
+            if (ttsReady) {
+                tts?.speak("Settings save ho gayi, Yunay ready hai.", TextToSpeech.QUEUE_FLUSH, null, "yunay_save")
+            }
+            openHudPage()
         }
 
         @JavascriptInterface
