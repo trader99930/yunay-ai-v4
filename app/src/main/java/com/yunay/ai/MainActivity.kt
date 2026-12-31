@@ -2,7 +2,10 @@ package com.yunay.ai
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
@@ -12,21 +15,26 @@ import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import org.json.JSONObject
 import java.util.Locale
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var webView: WebView
+    private lateinit var prefs: SharedPreferences
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var micMuted = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        prefs = getSharedPreferences("yunay_prefs", Context.MODE_PRIVATE)
         tts = TextToSpeech(this, this)
         requestAudioPermissionIfNeeded()
 
@@ -51,18 +59,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         webView.addJavascriptInterface(YunayBridge(), "YunayNative")
         webView.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
         webView.addJavascriptInterface(JarvisBridge(), "JarvisBridge")
+        webView.addJavascriptInterface(JarvisSettingsBridge(), "JarvisSettingsBridge")
         webView.addJavascriptInterface(OfflineIntentEngine(), "OfflineIntentEngine")
 
         webView.loadUrl("file:///android_asset/hud/index.html")
     }
 
     private fun requestAudioPermissionIfNeeded() {
-        val granted = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 1001)
+        val needed = mutableListOf<String>()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.RECORD_AUDIO)
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.CAMERA)
+        }
+        if (needed.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toTypedArray(), 1001)
         }
     }
 
@@ -94,11 +106,89 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun openHudPage() {
+        runOnUiThread {
+            webView.loadUrl("file:///android_asset/hud/index.html")
+        }
+    }
+
+    private fun readClipboard(): String {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = cm.primaryClip ?: return ""
+        return if (clip.itemCount > 0) clip.getItemAt(0).text?.toString()?.trim() ?: "" else ""
+    }
+
+    private fun toast(msg: String) {
+        runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
+    }
+
     inner class AndroidBridge {
         @JavascriptInterface
         fun openSettings() {
             openSettingsPage()
         }
+    }
+
+    inner class JarvisSettingsBridge {
+        @JavascriptInterface
+        fun getInitialSettings(): String {
+            return prefs.getString("settings_json", "{}") ?: "{}"
+        }
+
+        @JavascriptInterface
+        fun saveSettings(json: String) {
+            prefs.edit().putString("settings_json", json).apply()
+            try {
+                val obj = JSONObject(json)
+                val key = obj.optString("apiKey", obj.optString("geminiApiKey", ""))
+                if (key.isNotBlank()) {
+                    prefs.edit().putString("gemini_api_key", key).apply()
+                }
+            } catch (_: Exception) {}
+            toast("Settings & API Key saved!")
+        }
+
+        @JavascriptInterface
+        fun onBackClicked() {
+            openHudPage()
+        }
+
+        @JavascriptInterface
+        fun pasteApiKey(): String = readClipboard()
+
+        @JavascriptInterface
+        fun pasteYouTubeKey(): String = readClipboard()
+
+        @JavascriptInterface
+        fun requestAllPermissions() {
+            runOnUiThread {
+                requestAudioPermissionIfNeeded()
+                toast("Mic & Camera permissions requested")
+            }
+        }
+
+        @JavascriptInterface
+        fun requestPermission(name: String) {
+            runOnUiThread {
+                when (name.lowercase()) {
+                    "accessibility" -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    "overlay" -> startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                    else -> requestAudioPermissionIfNeeded()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun clearMemories() {
+            prefs.edit().remove("memories_json").apply()
+            toast("Memories cleared")
+        }
+
+        @JavascriptInterface
+        fun viewMemories(): String = prefs.getString("memories_json", "[]") ?: "[]"
+
+        @JavascriptInterface
+        fun validateYouTubeKey(key: String): Boolean = key.trim().length > 10
     }
 
     inner class JarvisBridge {
@@ -141,7 +231,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     inner class OfflineIntentEngine {
         @JavascriptInterface
         fun speak(text: String) {
-            if (ttsReady && text.isNotBlank()) {
+            if (!micMuted && ttsReady && text.isNotBlank()) {
                 tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "yunay_tts")
             }
         }
@@ -150,6 +240,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     inner class YunayBridge {
         @JavascriptInterface
         fun isAgentEnabled(): Boolean = YunayAccessibilityService.instance != null
+
+        @JavascriptInterface
+        fun toggleMute(): Boolean {
+            micMuted = !micMuted
+            if (micMuted) tts?.stop()
+            toast(if (micMuted) "Mic muted" else "Mic unmuted")
+            return micMuted
+        }
 
         @JavascriptInterface
         fun openAccessibilitySettings() {
