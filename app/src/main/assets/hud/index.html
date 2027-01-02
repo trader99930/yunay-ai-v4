@@ -4064,30 +4064,11 @@ void main(){
     if (hud.dataset.state === 'idle') {
       setState('listening');
       setOrbGlow(0.6, 'listening');
-      let dummyLevel = 0;
-      const interval = setInterval(() => {
-        dummyLevel = Math.random() * 0.8;
-        window.setAudioLevel(dummyLevel);
-      }, 100);
-      setTimeout(() => {
-        clearInterval(interval);
-        if (orbCore) orbCore.style.transform = '';
-        setState('thinking');
-        showTypingIndicator();
-        setTimeout(() => {
-          removeTypingIndicator();
-          setState('speaking');
-          addMessage('you', 'Hello Yunay, give me a status report.');
-          const replyText = 'All systems online, sir. Power core is stable and telemetry link is secure.';
-          addMessage('jarvis', replyText);
-          if (window.OfflineIntentEngine && window.OfflineIntentEngine.speak) {
-            window.OfflineIntentEngine.speak(replyText);
-          }
-          setTimeout(() => {
-            setState('idle');
-          }, 2400);
-        }, 1500);
-      }, 2500);
+      if (window.YunayNative && window.YunayNative.onMicClick) {
+        window.YunayNative.onMicClick();
+      } else if (window.OfflineIntentEngine && window.OfflineIntentEngine.speak) {
+        window.OfflineIntentEngine.speak('Sun rahi hoon, Sushil sir.');
+      }
     } else {
       setState('idle');
     }
