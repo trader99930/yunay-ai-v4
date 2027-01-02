@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
@@ -171,8 +173,87 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         @JavascriptInterface
         fun requestAllPermissions() {
             runOnUiThread {
-                requestAudioPermissionIfNeeded()
-                toast("Mic & Camera permissions requested")
+                val perms = mutableListOf(
+                    Manifest.permission.RECORD_AUDIO,
+                    Manifest.permission.CAMERA,
+                    Manifest.permission.READ_CONTACTS,
+                    Manifest.permission.CALL_PHONE
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    perms.add(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                val needed = perms.filter {
+                    ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED
+                }
+                if (needed.isNotEmpty()) {
+                    ActivityCompat.requestPermissions(this@MainActivity, needed.toTypedArray(), 200)
+                } else {
+                    toast("Sabhi runtime permissions pehle se allowed hain!")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun requestPermission(type: String) {
+            runOnUiThread {
+                try {
+                    when (type.lowercase(Locale.ROOT)) {
+                        "mic", "microphone", "audio" -> {
+                            ActivityCompat.requestPermissions(
+                                this@MainActivity,
+                                arrayOf(Manifest.permission.RECORD_AUDIO),
+                                201
+                            )
+                        }
+                        "camera" -> {
+                            ActivityCompat.requestPermissions(
+                                this@MainActivity,
+                                arrayOf(Manifest.permission.CAMERA),
+                                202
+                            )
+                        }
+                        "contacts", "call" -> {
+                            ActivityCompat.requestPermissions(
+                                this@MainActivity,
+                                arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE),
+                                203
+                            )
+                        }
+                        "notification", "notifications" -> {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                ActivityCompat.requestPermissions(
+                                    this@MainActivity,
+                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                    204
+                                )
+                            } else {
+                                startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                                })
+                            }
+                        }
+                        "battery", "autostart" -> {
+                            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                data = Uri.parse("package:$packageName")
+                            })
+                        }
+                        "write_settings", "system", "settings" -> {
+                            startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+                                data = Uri.parse("package:$packageName")
+                            })
+                        }
+                        "accessibility" -> {
+                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        }
+                        else -> {
+                            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = Uri.parse("package:$packageName")
+                            })
+                        }
+                    }
+                } catch (_: Exception) {
+                    toast("Settings screen open nahi ho saki: $type")
+                }
             }
         }
 
