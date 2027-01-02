@@ -11,8 +11,8 @@ android {
         applicationId = "com.yunay.ai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "4.0.0"
+        versionCode = 6
+        versionName = "4.0.6"
     }
 
     buildTypes {
