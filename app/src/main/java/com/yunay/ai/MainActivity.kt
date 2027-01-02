@@ -19,6 +19,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.jarvis.assistant.builder.AgentBridge
 import org.json.JSONObject
 import java.util.Locale
 
@@ -63,7 +64,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         webView.addJavascriptInterface(JarvisBridge(), "JarvisBridge")
         webView.addJavascriptInterface(JarvisSettingsBridge(), "JarvisSettingsBridge")
         webView.addJavascriptInterface(OfflineIntentEngine(), "OfflineIntentEngine")
-        webView.addJavascriptInterface(com.jarvis.assistant.builder.AgentBridge(this), "YunayAgent")
+        webView.addJavascriptInterface(AgentBridge(this), "YunayAgent")
 
         webView.loadUrl("file:///android_asset/hud/index.html")
     }
