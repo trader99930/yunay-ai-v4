@@ -16,12 +16,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Pull offline voice_sv.onnx model from yunay-ai-v2
+      - name: Pull offline voice models (model-en-us + voice_sv.onnx) from yunay-ai-v2
+        env:
+          ASSETS_TOKEN: ${{ secrets.ASSETS_TOKEN }}
         run: |
-          git clone --depth 1 https://github.com/trader99930/yunay-ai-v2.git /tmp/v2_assets || true
+          if [ -n "$ASSETS_TOKEN" ]; then
+            git clone --depth 1 "https://x-access-token:${ASSETS_TOKEN}@github.com/trader99930/yunay-ai-v2.git" /tmp/v2_assets
+          else
+            git clone --depth 1 https://github.com/trader99930/yunay-ai-v2.git /tmp/v2_assets || true
+          fi
+          if [ -d /tmp/v2_assets/assets/model-en-us ]; then
+            rm -rf app/src/main/assets/model-en-us
+            cp -r /tmp/v2_assets/assets/model-en-us app/src/main/assets/model-en-us
+            echo "Bundled model-en-us (79 MB)!"
+          fi
           if [ -f /tmp/v2_assets/assets/voice_sv.onnx ]; then
             cp /tmp/v2_assets/assets/voice_sv.onnx app/src/main/assets/voice_sv.onnx
-            echo "Bundled voice_sv.onnx into v4 assets!"
+            echo "Bundled voice_sv.onnx (27 MB)!"
           fi
           rm -rf /tmp/v2_assets
 
