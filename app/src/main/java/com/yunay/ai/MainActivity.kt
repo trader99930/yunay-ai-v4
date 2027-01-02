@@ -63,6 +63,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         webView.addJavascriptInterface(JarvisBridge(), "JarvisBridge")
         webView.addJavascriptInterface(JarvisSettingsBridge(), "JarvisSettingsBridge")
         webView.addJavascriptInterface(OfflineIntentEngine(), "OfflineIntentEngine")
+        webView.addJavascriptInterface(com.jarvis.assistant.builder.AgentBridge(this), "YunayAgent")
 
         webView.loadUrl("file:///android_asset/hud/index.html")
     }
