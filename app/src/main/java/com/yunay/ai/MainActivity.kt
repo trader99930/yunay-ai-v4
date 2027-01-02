@@ -125,6 +125,36 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         return if (clip.itemCount > 0) clip.getItemAt(0).text?.toString()?.trim() ?: "" else ""
     }
 
+    private fun buildPermissionsJson(): JSONObject {
+        val mic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val contacts = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        } else true
+        val settingsOk = Settings.System.canWrite(this)
+        val pm = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        val batteryOk = pm?.isIgnoringBatteryOptimizations(packageName) == true
+        val accEnabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            ?.contains(packageName) == true
+        return JSONObject()
+            .put("mic", mic)
+            .put("notification", notification)
+            .put("battery", batteryOk)
+            .put("contacts", contacts)
+            .put("settings", settingsOk)
+            .put("accessibility", accEnabled)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        try {
+            val json = buildPermissionsJson().toString()
+            webView.post {
+                webView.evaluateJavascript("if (typeof updatePermissions === 'function') updatePermissions($json);", null)
+            }
+        } catch (_: Exception) {}
+    }
+
     private fun toast(msg: String) {
         runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show() }
     }
@@ -139,8 +169,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     inner class JarvisSettingsBridge {
         @JavascriptInterface
         fun getInitialSettings(): String {
-            return prefs.getString("settings_json", "{}") ?: "{}"
+            val base = prefs.getString("settings_json", "{}") ?: "{}"
+            return try {
+                val obj = JSONObject(base)
+                obj.put("permissions", buildPermissionsJson())
+                obj.toString()
+            } catch (_: Exception) {
+                JSONObject().put("permissions", buildPermissionsJson()).toString()
+            }
         }
+
+        @JavascriptInterface
+        fun getPermissionsStatus(): String = buildPermissionsJson().toString()
 
         @JavascriptInterface
         fun saveSettings(json: String) {
