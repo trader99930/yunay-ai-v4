@@ -86,8 +86,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts?.language = Locale("hi", "IN")
+            val resHi = tts?.setLanguage(Locale("hi", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+            if (resHi == TextToSpeech.LANG_MISSING_DATA || resHi == TextToSpeech.LANG_NOT_SUPPORTED) {
+                val resEn = tts?.setLanguage(Locale("en", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                if (resEn == TextToSpeech.LANG_MISSING_DATA || resEn == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tts?.setLanguage(Locale.US)
+                }
+            }
             ttsReady = true
+            toast("TTS Ready")
+        } else {
+            ttsReady = false
+            toast("TTS Init Failed (status=$status)")
         }
     }
 
@@ -353,8 +363,18 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     inner class OfflineIntentEngine {
         @JavascriptInterface
         fun speak(text: String) {
-            if (!micMuted && ttsReady && text.isNotBlank()) {
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "yunay_tts")
+            runOnUiThread {
+                when {
+                    text.isBlank() -> return@runOnUiThread
+                    micMuted -> toast("TTS Skipped: Mic/Audio Muted")
+                    !ttsReady -> toast("TTS Not Ready yet")
+                    else -> {
+                        val r = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "yunay_tts")
+                        if (r != TextToSpeech.SUCCESS) {
+                            toast("TTS speak error (code=$r)")
+                        }
+                    }
+                }
             }
         }
     }
