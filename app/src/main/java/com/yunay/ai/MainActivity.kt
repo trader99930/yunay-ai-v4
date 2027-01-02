@@ -245,6 +245,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         "accessibility" -> {
                             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         }
+                        "overlay" -> {
+                            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                        }
                         else -> {
                             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                                 data = Uri.parse("package:$packageName")
@@ -253,17 +256,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     }
                 } catch (_: Exception) {
                     toast("Settings screen open nahi ho saki: $type")
-                }
-            }
-        }
-
-        @JavascriptInterface
-        fun requestPermission(name: String) {
-            runOnUiThread {
-                when (name.lowercase()) {
-                    "accessibility" -> startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    "overlay" -> startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
-                    else -> requestAudioPermissionIfNeeded()
                 }
             }
         }
