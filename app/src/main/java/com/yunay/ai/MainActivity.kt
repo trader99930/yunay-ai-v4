@@ -71,6 +71,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         webView.addJavascriptInterface(JarvisSettingsBridge(), "JarvisSettingsBridge")
         webView.addJavascriptInterface(OfflineIntentEngine(), "OfflineIntentEngine")
         webView.addJavascriptInterface(AgentBridge(this), "YunayAgent")
+        webView.addJavascriptInterface(PhoneControlBridge(this), "YunayPhone")
 
         webView.loadUrl("file:///android_asset/hud/index.html")
     }
