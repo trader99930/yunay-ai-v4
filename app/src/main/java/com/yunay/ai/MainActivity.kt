@@ -12,6 +12,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
@@ -400,6 +403,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         @JavascriptInterface
+        fun onMicClick() {
+            runOnUiThread { startSpeechToGemini() }
+        }
+
+        @JavascriptInterface
         fun startLiveVoice() {
             val key = prefs.getString("gemini_api_key", "") ?: ""
             if (key.isBlank()) {
@@ -438,6 +446,138 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val svc = YunayAccessibilityService.instance
                 ?: return "Accessibility Service off hai"
             return svc.captureScreenText()
+        }
+    }
+
+    private fun startSpeechToGemini() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestAudioPermissionIfNeeded()
+            toast("Pehle Microphone permission allow karein")
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            toast("Speech Recognition available nahi hai")
+            return
+        }
+        try {
+            val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            }
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    toast("Sun rahi hoon...")
+                    sendHudState("listening")
+                }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() { sendHudState("thinking") }
+                override fun onError(error: Int) {
+                    toast("Mic error: $error (dubara bolein)")
+                    sendHudState("idle")
+                    recognizer.destroy()
+                }
+                override fun onResults(results: Bundle?) {
+                    val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    val spoken = matches?.firstOrNull()?.trim().orEmpty()
+                    recognizer.destroy()
+                    if (spoken.isEmpty()) {
+                        sendHudState("idle")
+                        return
+                    }
+                    addHudMessage("you", spoken)
+                    askGeminiAndSpeak(spoken)
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            recognizer.startListening(intent)
+        } catch (e: Exception) {
+            toast("Mic start fail: ${e.message}")
+            sendHudState("idle")
+        }
+    }
+
+    private fun askGeminiAndSpeak(prompt: String) {
+        val apiKey = prefs.getString("gemini_api_key", "") ?: ""
+        if (apiKey.isBlank()) {
+            val msg = "Pehle Settings me apni Gemini API Key save karein, Sushil sir."
+            addHudMessage("jarvis", msg)
+            speakNow(msg)
+            sendHudState("idle")
+            return
+        }
+        Thread {
+            try {
+                val url = java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey")
+                val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    setRequestProperty("Content-Type", "application/json")
+                    doOutput = true
+                    connectTimeout = 15000
+                    readTimeout = 20000
+                }
+                val body = JSONObject().put(
+                    "contents",
+                    org.json.JSONArray().put(
+                        JSONObject().put(
+                            "parts",
+                            org.json.JSONArray().put(
+                                JSONObject().put("text", "Reply concisely in friendly Hinglish as Yunay AI Assistant to Sushil sir: $prompt")
+                            )
+                        )
+                    )
+                )
+                conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                val respStr = stream?.bufferedReader()?.readText().orEmpty()
+                val reply = try {
+                    JSONObject(respStr)
+                        .getJSONArray("candidates")
+                        .getJSONObject(0)
+                        .getJSONObject("content")
+                        .getJSONArray("parts")
+                        .getJSONObject(0)
+                        .getString("text")
+                        .trim()
+                } catch (_: Exception) {
+                    "API Error (${conn.responseCode}): reply nahi mila."
+                }
+                runOnUiThread {
+                    sendHudState("speaking")
+                    addHudMessage("jarvis", reply)
+                    speakNow(reply)
+                    sendHudState("idle")
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    val err = "Network error: ${e.message}"
+                    addHudMessage("jarvis", err)
+                    sendHudState("idle")
+                }
+            }
+        }.start()
+    }
+
+    private fun speakNow(text: String) {
+        if (!micMuted && ttsReady && text.isNotBlank()) {
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "yunay_tts")
+        }
+    }
+
+    private fun addHudMessage(role: String, text: String) {
+        val escaped = JSONObject.quote(text)
+        webView.post {
+            webView.evaluateJavascript("if (typeof addMessage === 'function') addMessage('$role', $escaped);", null)
+        }
+    }
+
+    private fun sendHudState(state: String) {
+        webView.post {
+            webView.evaluateJavascript("if (typeof setState === 'function') setState('$state');", null)
         }
     }
 }
